@@ -146,24 +146,40 @@
     .autocomplete-item:hover { background: #efffd6; color: var(--primary-dark); }
     .inline-warning { color: #f44336; font-size: 12px; font-weight: bold; margin-bottom: 12px; background: #ffebee; padding: 8px 10px; border-radius: 8px; }
     .history-item-row.clickable { cursor: pointer; }
+
+    /* 邀約倒數計時膠囊 */
+    .invite-timer{position:fixed;top:12px;left:12px;z-index:210;display:none;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:16px;background:#fff;border:1px solid #d9d9d9;color:#555;font-size:13px;font-weight:bold;box-shadow:0 1px 4px rgba(0,0,0,0.08);cursor:pointer;font-variant-numeric:tabular-nums;}
+    .invite-timer.show{display:flex;}
+    .invite-timer.done{background:var(--primary);border-color:var(--primary);color:#fff;animation:timerPulse 1.6s ease-in-out infinite;}
+    .invite-timer .it-x{width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:12px;opacity:.6;}
+    @keyframes timerPulse{0%,100%{box-shadow:0 0 0 0 rgba(0,0,0,0.0);}50%{box-shadow:0 0 0 5px rgba(120,180,60,0.25);}}
+    .timer-opts{display:flex;flex-direction:column;gap:8px;padding:6px 0 12px;font-size:13px;color:#888;}
+    .timer-opts .chip{margin:0;}
+    .timer-opts .to-label{font-weight:bold;}
+    .timer-opts .to-row{display:flex;gap:6px;}
+    .timer-opts .to-chip{flex:1;text-align:center;white-space:nowrap;padding-left:0;padding-right:0;}
   </style>
 </head>
 <body>
 
   <header>
-    <div class="header-title" id="headerTitleText">全部皮友</div>
+    <div class="header-title" id="headerTitleText">蘑菇筆記</div>
     <button class="header-backup-btn" onclick="openBackupModal()" title="備份與還原">
       <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
     </button>
   </header>
+  <div class="invite-timer" id="inviteTimer" onclick="onInviteTimerTap()">
+    <span id="inviteTimerText"></span>
+    <span class="it-x" onclick="event.stopPropagation(); clearInviteTimer()">✕</span>
+  </div>
 
   <!-- 1. 全部皮友 -->
-  <div id="page-friends" class="page-tab active">
+  <div id="page-friends" class="page-tab">
     <div class="sticky-header">
       <div class="tab-switch">
-        <button class="tab-btn active" onclick="switchFriendSubTab('all', this)">全部皮友</button>
-        <button class="tab-btn" onclick="switchFriendSubTab('mushroom', this)">揪菇皮友</button>
+        <button class="tab-btn active" onclick="switchFriendSubTab('mushroom', this)">揪菇皮友</button>
         <button class="tab-btn" onclick="switchFriendSubTab('postcard', this)">明信片友</button>
+        <button class="tab-btn" onclick="switchFriendSubTab('all', this)">全部皮友</button>
       </div>
       <div class="filter-bar">
         <input type="text" id="friendSearchInput" class="search-input" placeholder="🔍 搜尋皮友名稱..." oninput="onSearchInput('friendSearchInput', 'clearFriendSearch'); renderFriendsList()">
@@ -175,7 +191,7 @@
   </div>
 
   <!-- 2. 蘑菇筆記 -->
-  <div id="page-mushroom" class="page-tab">
+  <div id="page-mushroom" class="page-tab active">
     <div class="sticky-header">
       <div class="tab-switch" id="mushroomFilterGroup" style="margin-bottom:8px;">
         <button class="tab-btn active" id="mushroomChip_all" onclick="setMushroomFilterMode('all')">全部</button>
@@ -337,10 +353,10 @@
 
   <div class="bottom-bar-wrap">
     <div class="bottom-nav">
-      <button class="nav-item active" title="全部皮友" onclick="switchTab('friends', '全部皮友', this)">
+      <button class="nav-item" title="全部皮友" onclick="switchTab('friends', '全部皮友', this)">
         <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
       </button>
-      <button class="nav-item" title="蘑菇筆記" onclick="switchTab('mushroom', '蘑菇筆記', this)">
+      <button class="nav-item active" title="蘑菇筆記" onclick="switchTab('mushroom', '蘑菇筆記', this)">
         <svg viewBox="0 0 179.2 179.2"><g><path d="M104.13,92.88c-4.81-.83-9.65-1.45-14.53-1.45-4.89,0-9.72.62-14.53,1.45-3.67,18.8-7.81,37.6-12.41,56.39-3.5,12.01,8.39,22.41,26.57,22.41h.77c18.17,0,30.07-10.4,26.57-22.41-4.61-18.8-8.75-37.6-12.42-56.39Z"/><path d="M89.6,7.52C46.54,7.52,11.64,40.13,11.64,73.96s34.9,13.76,77.96,13.76,77.96,20.08,77.96-13.76S132.65,7.52,89.6,7.52Z"/></g></svg>
       </button>
       <button class="nav-item" title="明信片筆記" onclick="switchTab('postcard', '明信片筆記', this)">
@@ -408,6 +424,7 @@
           <button class="modal-close" onclick="closeInviteSuggestModal()">✕</button>
         </div>
       </div>
+      <div class="timer-opts" id="timerOpts"><span>提醒間隔</span></div>
       <div id="inviteSuggestListContainer"></div>
       <div class="invite-suggest-footer" id="inviteSuggestFooter">
         <span id="inviteSuggestFooterCount">已選 0 人</span>
@@ -426,8 +443,8 @@
   </div>
 
   <script>
-    let currentActiveTab = 'friends';
-    let friendSubTab = 'all';
+    let currentActiveTab = 'mushroom';
+    let friendSubTab = 'mushroom';
     let __today = new Date();
     let currentYear = __today.getFullYear();
     let currentMonth = __today.getMonth() + 1;
@@ -904,6 +921,49 @@
       saveData();
     }
 
+    // 建議名單：點一下複製名字，並自動勾選（已勾選的再點只會再複製一次）
+    function copyTextToClipboard(text) {
+      const fallback = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+          document.body.appendChild(ta);
+          ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) { return false; }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => fallback());
+      }
+      return Promise.resolve(fallback());
+    }
+    let copyToastTimer = null;
+    function showCopyToast(msg) {
+      let t = document.getElementById('copyToast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'copyToast';
+        t.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:3000;background:rgba(40,40,40,0.9);color:#fff;font-size:13px;font-weight:bold;padding:8px 16px;border-radius:18px;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .2s;';
+        document.body.appendChild(t);
+      }
+      t.innerText = msg; t.style.opacity = '1';
+      clearTimeout(copyToastTimer);
+      copyToastTimer = setTimeout(() => { t.style.opacity = '0'; }, 1400);
+    }
+    function onSuggestRowTap(fid, el) {
+      const f = appData.friends.find(x => x.id === fid);
+      if (!f) return;
+      if (!selectedInviteIds.has(fid)) {
+        selectedInviteIds.add(fid);
+        el.classList.add('selected');
+        updateInviteBatchBar();
+      }
+      copyTextToClipboard(f.name).then(ok => showCopyToast(ok ? `已複製 ${f.name}` : '複製失敗，請長按名字手動複製'));
+    }
+
     // 點卡片本身切換選取狀態
     function toggleInviteSelect(fid, el) {
       if (selectedInviteIds.has(fid)) {
@@ -992,6 +1052,7 @@
       });
       selectedInviteIds.clear();
       selectionModeOn = false;
+      startInviteTimer();
       saveData();
       const modal = document.getElementById('inviteSuggestModal');
       if (modal && modal.classList.contains('open')) renderInviteSuggestList();
@@ -999,6 +1060,7 @@
     }
 
     function openInviteSuggestModal() {
+      renderTimerOpts();
       renderInviteSuggestList();
       document.getElementById('inviteSuggestModal').classList.add('open');
     }
@@ -1029,7 +1091,7 @@
       const invited = getTodayInvitedCount(f);
       const debtNote = owed > invited ? `<span style="color:var(--primary-dark); font-weight:bold;">（+${owed - invited}次）</span>` : '';
       return `
-        <div class="invite-suggest-row ${isSelected ? 'selected' : ''}" data-fid="${f.id}" onclick="toggleInviteSelect(${f.id}, this)">
+        <div class="invite-suggest-row ${isSelected ? 'selected' : ''}" data-fid="${f.id}" onclick="onSuggestRowTap(${f.id}, this)">
           <div style="flex:1;">
             <div style="font-weight:bold;">${f.name} ${debtNote}</div>
             <div style="font-size:12px; color:var(--text-sub);">上次揪我：${lastDate}　共 ${f.mushrooms.length} 次</div>
@@ -1160,11 +1222,7 @@
         let allDates = f.mushrooms.map(m => m.date).sort();
         let lastDate = allDates.length > 0 ? allDates[allDates.length - 1] : "無";
 
-        let typeCounts = {};
-        f.mushrooms.forEach(m => { typeCounts[m.type] = (typeCounts[m.type] || 0) + 1; });
-        let summaryHtml = Object.keys(typeCounts).length > 0
-          ? Object.keys(typeCounts).map(t => `${t}（${typeCounts[t]}）`).join('<br>')
-          : '尚無紀錄';
+        let summaryHtml = f.mushrooms.length > 0 ? `共 ${f.mushrooms.length} 次` : '尚無紀錄';
 
         let card = document.createElement("div");
         card.className = "card-item";
@@ -1573,7 +1631,6 @@
         </div>
         <div id="mRecordSection" style="background:#fafafa; padding:10px; border-radius:10px; margin-top:10px;">
           <div class="form-label" style="font-weight:bold; color:var(--primary-dark);">初次揪菇記錄</div>
-          ${getMushroomOptionsHtml()}
           <div style="margin-top:8px;"><label style="font-size:12px; font-weight:bold; color:#555;"><input type="checkbox" id="qr_ticket"> 有使用蘑菇券</label></div>
         </div>
         <div id="pRecordSection" style="background:#fafafa; padding:10px; border-radius:10px; margin-top:10px;">
@@ -1608,10 +1665,7 @@
       let dateStr = `${String(today.getMonth()+1).padStart(2,'0')}/${String(today.getDate()).padStart(2,'0')}`;
 
       if (isM) {
-        let activityType = document.getElementById("m_activity_type").value;
-        let colorType = document.getElementById("m_type").value;
-        if(!activityType && !colorType) { showInlineAlert("請選擇活動菇類型或蘑菇顏色其中一項"); return; }
-        newF.mushrooms.push({ date: dateStr, type: combineMushroomType(activityType, colorType), activityType: activityType, colorType: colorType, reward: "+90" });
+        newF.mushrooms.push({ date: dateStr, type: "", activityType: "", colorType: "", reward: "+90" });
         if (document.getElementById("qr_ticket").checked) appData.tickets = Math.max(0, appData.tickets - 1);
       }
       if (isP) {
@@ -1684,7 +1738,7 @@
       f.mushrooms.forEach((m, idx) => {
         listHtml += `
           <div class="history-item-row">
-            <span>${m.date} | ${m.type}</span>
+            <span>${m.date}${m.type ? ' | ' + m.type : ''}</span>
             <button onclick="deleteMushroomItem(${f.id}, ${idx})" style="background:none; border:none; color:#f44336; cursor:pointer; font-weight:bold; font-size:12px;">刪除</button>
           </div>
         `;
@@ -2007,9 +2061,6 @@
           <input type="text" id="m_name" class="form-input" placeholder="輸入名稱" oninput="handleAutocomplete(this.value)" onfocus="handleAutocomplete(this.value)">
           <div id="autocompleteList" class="autocomplete-list"></div>
         </div>`}
-        <div class="form-group"><label class="form-label">蘑菇類型</label>
-          ${getMushroomOptionsHtml()}
-        </div>
         <div class="form-group"><label style="font-size:13px; font-weight:bold; color:#555;"><input type="checkbox" id="m_ticket"> 有使用蘑菇券</label></div>
         <button class="btn-submit btn-yellow" onclick="submitMushroomRecord()">確認新增</button>
       `;
@@ -2024,9 +2075,6 @@
     function submitMushroomRecord() {
       let name = document.getElementById("m_name").value.trim();
       if(!name) { showInlineAlert("請輸入名稱"); return; }
-      let activityType = document.getElementById("m_activity_type").value;
-      let colorType = document.getElementById("m_type").value;
-      if(!activityType && !colorType) { showInlineAlert("請選擇活動菇類型或蘑菇顏色其中一項"); return; }
       let f = appData.friends.find(x => x.name === name);
       if(!f) {
         f = { id: Date.now(), name: name, isMushroom: true, isPostcard: false, mushrooms: [], postcards: [] };
@@ -2034,7 +2082,7 @@
       }
       let today = new Date();
       let dateStr = `${String(today.getMonth()+1).padStart(2,'0')}/${String(today.getDate()).padStart(2,'0')}`;
-      f.mushrooms.push({ date: dateStr, type: combineMushroomType(activityType, colorType), activityType: activityType, colorType: colorType, reward: "+90" });
+      f.mushrooms.push({ date: dateStr, type: "", activityType: "", colorType: "", reward: "+90" });
       if (document.getElementById("m_ticket").checked) appData.tickets = Math.max(0, appData.tickets - 1);
       saveData();
       closeGlobalModal();
@@ -2115,6 +2163,102 @@
       el.classList.add('selected');
       document.getElementById(targetId).value = el.innerText;
     }
+
+    // ===== 邀約倒數計時 =====
+    const TIMER_KEY = 'piyo_invite_timer';
+    const TIMER_MIN_KEY = 'piyo_invite_timer_min';
+    let inviteTimerState = null; // {startedAt, minutes}
+    let inviteTimerTick = null;
+    let wakeLockObj = null;
+
+    function getTimerMinutes() {
+      try { const v = parseInt(localStorage.getItem(TIMER_MIN_KEY)); if ([1,2,3,5,10].includes(v)) return v; } catch(e) {}
+      return 10;
+    }
+    function setTimerMinutes(m) {
+      try { localStorage.setItem(TIMER_MIN_KEY, String(m)); } catch(e) {}
+      // 計時中就以新的間隔重新計算（起點不變）
+      if (inviteTimerState) { inviteTimerState.minutes = m; persistTimer(); updateInviteTimerUI(); }
+      renderTimerOpts();
+    }
+    function renderTimerOpts() {
+      const box = document.getElementById('timerOpts');
+      if (!box) return;
+      const cur = getTimerMinutes();
+      box.innerHTML = '<div class="to-label">提醒間隔（分鐘）</div>' +
+        '<div class="to-row">' + [1,2,3,5,10].map(m =>
+          `<div class="chip to-chip ${m===cur?'selected':''}" onclick="setTimerMinutes(${m})">${m}</div>`).join('') + '</div>';
+    }
+    function persistTimer() {
+      try {
+        if (inviteTimerState) localStorage.setItem(TIMER_KEY, JSON.stringify(inviteTimerState));
+        else localStorage.removeItem(TIMER_KEY);
+      } catch(e) {}
+    }
+    function startInviteTimer() {
+      inviteTimerState = { startedAt: Date.now(), minutes: getTimerMinutes() };
+      persistTimer();
+      ensureTimerTick();
+      requestWakeLock();
+      updateInviteTimerUI();
+    }
+    function clearInviteTimer() {
+      inviteTimerState = null;
+      persistTimer();
+      if (inviteTimerTick) { clearInterval(inviteTimerTick); inviteTimerTick = null; }
+      releaseWakeLock();
+      updateInviteTimerUI();
+    }
+    function ensureTimerTick() {
+      if (!inviteTimerTick) inviteTimerTick = setInterval(updateInviteTimerUI, 1000);
+    }
+    function onInviteTimerTap() { openInviteSuggestModal(); }
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function updateInviteTimerUI() {
+      const el = document.getElementById('inviteTimer');
+      const txt = document.getElementById('inviteTimerText');
+      if (!el || !txt) return;
+      if (!inviteTimerState) { el.classList.remove('show', 'done'); return; }
+      el.classList.add('show');
+      const total = inviteTimerState.minutes * 60;
+      const elapsed = Math.floor((Date.now() - inviteTimerState.startedAt) / 1000);
+      const left = total - elapsed;
+      if (left > 0) {
+        el.classList.remove('done');
+        txt.innerText = `邀約 ${pad2(Math.floor(left/60))}:${pad2(left%60)}`;
+      } else {
+        el.classList.add('done');
+        const over = Math.floor(-left / 60);
+        txt.innerText = over >= 1 ? `時間到，換下一批（已過 ${over} 分）` : '時間到，換下一批';
+        releaseWakeLock();
+      }
+    }
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLockObj) {
+          wakeLockObj = await navigator.wakeLock.request('screen');
+          wakeLockObj.addEventListener('release', () => { wakeLockObj = null; });
+        }
+      } catch(e) { wakeLockObj = null; }
+    }
+    function releaseWakeLock() {
+      try { if (wakeLockObj) { wakeLockObj.release(); } } catch(e) {}
+      wakeLockObj = null;
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && inviteTimerState) {
+        updateInviteTimerUI();
+        const left = inviteTimerState.minutes * 60 - Math.floor((Date.now() - inviteTimerState.startedAt) / 1000);
+        if (left > 0) requestWakeLock();
+      }
+    });
+    (function initInviteTimer() {
+      try {
+        const raw = localStorage.getItem(TIMER_KEY);
+        if (raw) { const t = JSON.parse(raw); if (t && t.startedAt && t.minutes) inviteTimerState = t; }
+      } catch(e) {}
+      if (inviteTimerState) { ensureTimerTick(); updateInviteTimerUI(); }
+    })();
 
     updateMonthLabel();
     renderAll(); // 先用現有資料（圖片可能還沒載入）畫一次畫面，避免白畫面等待
