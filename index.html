@@ -94,6 +94,14 @@
     .img-reupload-btn { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.55); border: none; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
     .img-reupload-btn svg { width: 16px; height: 16px; stroke: #fff; stroke-width: 2; fill: none; }
     
+    .pikmin-card { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    .pikmin-card.reorder { touch-action:none; animation: dexJiggle .28s ease-in-out infinite alternate; }
+    .pikmin-card.reorder:nth-child(odd) { animation-delay: -.14s; }
+    .pikmin-card.dragging { animation:none; z-index:50; position:relative; transform-origin:center; box-shadow:0 8px 20px rgba(0,0,0,.25); opacity:.95; pointer-events:none; }
+    @keyframes dexJiggle { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+    .dex-sort-bar { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-bottom:8px; font-size:11px; color:#aaa; min-height:22px; }
+    .dex-sort-bar:empty { display:none; }
+    .dex-sort-bar .chip { margin:0; font-size:12px; padding:3px 12px; }
     .dex-grid { display: flex; flex-direction: column; gap: 8px; }
     .dex-grid-row { display: flex; justify-content: center; gap: 8px; }
     .pikmin-card { flex: 0 0 calc(25% - 6px); box-sizing: border-box; background: #f9f9f9; border: 1.5px solid var(--border-color); border-radius: 10px; padding: 10px 4px; text-align: center; cursor: pointer; opacity: 0.35; filter: grayscale(100%); }
@@ -456,6 +464,7 @@
     if (typeof appData.tickets !== "number") appData.tickets = 0;
     if (!appData.groupTitles) appData.groupTitles = {};
     if (!appData.iceFlags) appData.iceFlags = {};
+    if (!appData.dexOrder) appData.dexOrder = {};
     if (!appData.images) appData.images = {};
 
     // ===== 圖片改存 IndexedDB（容量比 localStorage 大很多，避免空間塞滿）=====
@@ -1346,6 +1355,134 @@
     // 畫面上的顯示順序（只影響排列；收集紀錄仍依上面陣列的原始位置儲存，所以不會錯位）
     const pikminDisplayOrder = ["紅皮", "黃皮", "藍皮", "紫皮", "白皮", "岩皮", "粉皮", "冰皮"];
 
+    // 每個月、每個主題各自記一份順序（可自由調整）；沒調整過就用預設順序
+    let dexReorderMode = {};
+        function getDexFullOrder(prefix) {
+      if (!appData.dexOrder) appData.dexOrder = {};
+      const saved = appData.dexOrder[`${getMonthKey()}_${prefix}`] || [];
+      const order = saved.filter(n => pikminDisplayOrder.includes(n));
+      pikminDisplayOrder.forEach(n => { if (!order.includes(n)) order.push(n); });
+      return order;
+    }
+    function toggleDexReorder(prefix) {
+      dexReorderMode[prefix] = !dexReorderMode[prefix];
+      renderDex();
+    }
+
+    // ===== 長按進入編輯、拖曳換位置（像 iPhone 主畫面調整 App 順序）=====
+    let dexDrag = null;          // {prefix, name, el, grabX, grabY, container}
+    let dexLongPressTimer = null;
+    let dexSuppressClick = false;
+    document.addEventListener('touchmove', e => { if (dexDrag) e.preventDefault(); }, { passive: false });
+
+    function dexPoint(e) {
+      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+      return { x: t.clientX, y: t.clientY };
+    }
+    function dexLayoutRows(container, cardsInOrder) {
+      const rows = container.querySelectorAll('.dex-grid-row');
+      const row1Count = Math.floor(cardsInOrder.length / 2);
+      cardsInOrder.forEach((c, i) => rows[i < row1Count ? 0 : 1].appendChild(c));
+    }
+    function dexPositionDragged(pt) {
+      const d = dexDrag; if (!d) return;
+      d.el.style.transform = '';
+      const r = d.el.getBoundingClientRect();
+      d.el.style.transform = `translate(${pt.x - d.grabX - r.left}px, ${pt.y - d.grabY - r.top}px) scale(1.08)`;
+    }
+    function dexStartDrag(prefix, name, el, pt) {
+      const r = el.getBoundingClientRect();
+      dexDrag = { prefix, name, el, grabX: pt.x - r.left, grabY: pt.y - r.top, container: el.closest('.dex-grid') };
+      el.classList.add('dragging');
+      dexPositionDragged(pt);
+      if (navigator.vibrate) navigator.vibrate(15);
+    }
+    function dexMoveDrag(pt) {
+      const d = dexDrag; if (!d) return;
+      dexPositionDragged(pt);
+      const cards = Array.from(d.container.querySelectorAll('.pikmin-card'));
+      const target = cards.find(c => c !== d.el && (() => {
+        const r = c.getBoundingClientRect();
+        return pt.x >= r.left && pt.x <= r.right && pt.y >= r.top && pt.y <= r.bottom;
+      })());
+      if (!target) return;
+      const ti = cards.indexOf(target), di = cards.indexOf(d.el);
+      cards.splice(di, 1);
+      cards.splice(ti, 0, d.el);
+      dexLayoutRows(d.container, cards);
+      dexPositionDragged(pt);
+    }
+    function dexEndDrag() {
+      const d = dexDrag; if (!d) return;
+      dexDrag = null;
+      const cards = Array.from(d.container.querySelectorAll('.pikmin-card'));
+      const visible = cards.map(c => c.dataset.name);
+      // 隱藏中的顏色（例如無冰皮時的冰皮）維持原本相對位置：把可見的依新順序填回原本的格子
+      const full = getDexFullOrder(d.prefix);
+      const slots = full.map((n, i) => visible.includes(n) ? i : -1).filter(i => i >= 0);
+      slots.forEach((slot, k) => { full[slot] = visible[k]; });
+      appData.dexOrder[`${getMonthKey()}_${d.prefix}`] = full;
+      saveData();
+    }
+    function attachDexDrag(el, prefix, name) {
+      const start = (e, isTouch) => {
+        if (dexDrag) return;
+        const pt = dexPoint(e);
+        const startX = pt.x, startY = pt.y;
+        const inMode = !!dexReorderMode[prefix];
+        const begin = () => {
+          dexLongPressTimer = null;
+          dexReorderMode[prefix] = true;
+          dexSuppressClick = true;
+          // 進入編輯模式：就地加上抖動效果（不重畫，避免手指正在碰的卡片被換掉而中斷拖曳）
+          el.closest('.dex-grid').querySelectorAll('.pikmin-card').forEach(c => c.classList.add('reorder'));
+          updateDexBar(prefix);
+          dexStartDrag(prefix, name, el, { x: startX, y: startY });
+        };
+        if (inMode) { dexStartDrag(prefix, name, el, pt); }
+        else { dexLongPressTimer = setTimeout(begin, 450); }
+
+        const move = ev => {
+          const p2 = dexPoint(ev);
+          if (dexDrag) { ev.cancelable && ev.preventDefault(); dexMoveDrag(p2); return; }
+          if (dexLongPressTimer && Math.hypot(p2.x - startX, p2.y - startY) > 10) { clearTimeout(dexLongPressTimer); dexLongPressTimer = null; cleanup(); }
+        };
+        const end = () => {
+          if (dexLongPressTimer) { clearTimeout(dexLongPressTimer); dexLongPressTimer = null; }
+          if (dexDrag) { dexEndDrag(); }
+          cleanup();
+          setTimeout(() => { dexSuppressClick = false; }, 350);
+        };
+        const cleanup = () => {
+          document.removeEventListener(isTouch ? 'touchmove' : 'mousemove', move);
+          document.removeEventListener(isTouch ? 'touchend' : 'mouseup', end);
+          document.removeEventListener('touchcancel', end);
+        };
+        document.addEventListener(isTouch ? 'touchmove' : 'mousemove', move, { passive: false });
+        document.addEventListener(isTouch ? 'touchend' : 'mouseup', end);
+        if (isTouch) document.addEventListener('touchcancel', end);
+      };
+      el.addEventListener('touchstart', e => start(e, true), { passive: true });
+      el.addEventListener('mousedown', e => { if (e.button === 0) start(e, false); });
+      el.addEventListener('contextmenu', e => e.preventDefault());
+    }
+
+    function updateDexBar(prefix, containerArg) {
+      const container = containerArg || document.getElementById({ g1: 'dexGroup1', g2: 'dexGroup2', g3: 'dexGroup3' }[prefix]);
+      if (!container) return;
+      const reorderOn = !!dexReorderMode[prefix];
+      let bar = document.getElementById(`dexSortBar_${prefix}`);
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = `dexSortBar_${prefix}`;
+        bar.className = "dex-sort-bar";
+        container.parentNode.insertBefore(bar, container);
+      }
+      bar.innerHTML = reorderOn
+        ? `<span>拖曳皮克敏換位置</span><button class="chip selected" onclick="toggleDexReorder('${prefix}')">完成</button>`
+        : '';
+    }
+
     function renderDexGroup(groupId, prefix) {
       const container = document.getElementById(groupId);
       if(!container) return;
@@ -1353,8 +1490,11 @@
       let mKey = getMonthKey();
       let hasIce = (prefix === 'g1') ? true : (appData.iceFlags[`${mKey}_${prefix}`] !== false);
       
+      const fullOrder = getDexFullOrder(prefix);
       let currentColors = (hasIce ? pikminColorsStandard : pikminColorsStandard.filter(p => p.name !== "冰皮"))
-        .slice().sort((x, y) => pikminDisplayOrder.indexOf(x.name) - pikminDisplayOrder.indexOf(y.name));
+        .slice().sort((x, y) => fullOrder.indexOf(x.name) - fullOrder.indexOf(y.name));
+      const reorderOn = !!dexReorderMode[prefix];
+      updateDexBar(prefix, container);
       let collectedCount = 0;
       let totalCount = currentColors.length;
 
@@ -1371,9 +1511,14 @@
         const isCollected = appData.dex[key] || false;
         if (isCollected) collectedCount++;
         const div = document.createElement("div");
-        div.className = `pikmin-card ${isCollected ? 'collected' : ''}`;
+        div.className = `pikmin-card ${isCollected ? 'collected' : ''} ${reorderOn ? 'reorder' : ''}`;
+        div.dataset.name = p.name;
         div.innerHTML = `<div class="pikmin-icon">${p.icon}</div><div class="pikmin-name">${p.name}</div>`;
-        div.onclick = () => { appData.dex[key] = !appData.dex[key]; saveData(); };
+        div.onclick = () => {
+          if (reorderOn || dexSuppressClick) return;
+          appData.dex[key] = !appData.dex[key]; saveData();
+        };
+        attachDexDrag(div, prefix, p.name);
         (idx < row1Count ? row1El : row2El).appendChild(div);
       });
 
