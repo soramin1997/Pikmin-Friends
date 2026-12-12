@@ -1343,6 +1343,9 @@
       { name: "粉皮", icon: "🩷" }, { name: "冰皮", icon: "🩵" }
     ];
 
+    // 畫面上的顯示順序（只影響排列；收集紀錄仍依上面陣列的原始位置儲存，所以不會錯位）
+    const pikminDisplayOrder = ["紅皮", "黃皮", "藍皮", "紫皮", "白皮", "岩皮", "粉皮", "冰皮"];
+
     function renderDexGroup(groupId, prefix) {
       const container = document.getElementById(groupId);
       if(!container) return;
@@ -1350,7 +1353,8 @@
       let mKey = getMonthKey();
       let hasIce = (prefix === 'g1') ? true : (appData.iceFlags[`${mKey}_${prefix}`] !== false);
       
-      let currentColors = hasIce ? pikminColorsStandard : pikminColorsStandard.filter(p => p.name !== "冰皮");
+      let currentColors = (hasIce ? pikminColorsStandard : pikminColorsStandard.filter(p => p.name !== "冰皮"))
+        .slice().sort((x, y) => pikminDisplayOrder.indexOf(x.name) - pikminDisplayOrder.indexOf(y.name));
       let collectedCount = 0;
       let totalCount = currentColors.length;
 
